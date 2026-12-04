@@ -10,7 +10,7 @@ Homebrew tap is a repository of package recipes; a bottle is a prebuilt package.
 An apt repository provides signed Debian package indexes for installation and
 upgrades. Notarization is Apple's check of signed software. See [GLOSSARY.md](GLOSSARY.md).
 
-Derived from commit 73b902d on 2026-10-20. Executed by the release-train skill;
+Derived from commit 730c4e1 on 2026-10-20. Executed by the release-train skill;
 checked by `scripts/check-release-profile.py`. UNVERIFIED means the specified
 distribution path has not completed its full qualification yet.
 
@@ -159,9 +159,9 @@ The self-invoked credential worker is the bundled helper exercised by S3.
 
 | path | blob | feeds |
 |---|---|---|
-| `.github/workflows/release.yml` | 59a669b6a8d9 | Channels, Publish |
+| `.github/workflows/release.yml` | add574b2d375 | Channels, Publish |
 | `.github/workflows/docs.yml` | b3d2d0f08300 | Channels: apt, Publish |
-| `.github/workflows/ci.yml` | 442226c5ec7f | Project, Archaeology |
+| `.github/workflows/ci.yml` | 1fc453dff3d0 | Project, Archaeology |
 | `scripts/build-macos.sh` | d709e9ae8d5f | Channels: source, macos |
 | `scripts/build-linux.sh` | 42b4307b4e5e | Channels: source, debian |
 | `scripts/notarize-macos.sh` | c9c0215118ec | Channels: macos |
@@ -171,5 +171,5 @@ The self-invoked credential worker is the bundled helper exercised by S3.
 | `packaging/scripts/test_apt.py` | 7d62a4dcc344 | Channels: apt |
 | `scripts/smoke-release.py` | 070182aabddb | Smoke contract |
 | `go.mod` | c5196a21f596 | Hosts, Archaeology |
-| `README.md` | 39a57abbe546 | Channels |
+| `README.md` | 6f8e4f0f6ceb | Channels |
 | `RELEASING.md` | 92d7751e6d8d | Publish |

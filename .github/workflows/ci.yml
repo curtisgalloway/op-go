@@ -12,6 +12,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -41,11 +43,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
           go-version-file: go.mod
       - run: sudo apt-get update -qq && sudo apt-get install -y dpkg-dev apt-utils gnupg shellcheck
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Workflow security audit (advisory, see WORKFLOW-AUDIT.md)
+        continue-on-error: true
+        run: pipx run --spec zizmor==1.31.1 zizmor --offline --strict-collection .github/workflows/*.yml
       - run: shellcheck scripts/*.sh packaging/scripts/*.sh
       - run: python3 -m unittest discover -s scripts/tests -v
       - name: Package and install through disposable signed apt repository
