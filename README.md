@@ -15,7 +15,8 @@ its limits.
 ## Release installation
 
 The [release process](RELEASING.md) builds macOS universal and Linux amd64/arm64
-packages and checks them using the [release-train profile](RELEASE-TRAIN.md).
+packages and checks them using the [release-train profile](RELEASE-TRAIN.md). CI also runs an
+advisory [workflow security audit](WORKFLOW-AUDIT.md).
 
 Homebrew (macOS and Linux) installs the tested binary without compiling Go:
 

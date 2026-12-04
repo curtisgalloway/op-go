@@ -35,3 +35,5 @@
 - **TLS:** The encryption and certificate-verification protocol used for HTTPS connections.
 - **Qualification checkpoint:** A pause added only to an instrumented test build so an observer can inspect a specific process phase reliably.
 - **Go overlay:** A build-time mapping that substitutes source files without editing the original checkout files.
+- **zizmor:** A static security checker for GitHub Actions workflow files; see WORKFLOW-AUDIT.md.
+- **actionlint:** A checker for GitHub Actions workflow syntax and common mistakes.

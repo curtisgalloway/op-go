@@ -50,6 +50,9 @@ jobs:
           go-version-file: go.mod
       - run: sudo apt-get update -qq && sudo apt-get install -y dpkg-dev apt-utils gnupg shellcheck
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Workflow security audit (advisory, see WORKFLOW-AUDIT.md)
+        continue-on-error: true
+        run: pipx run --spec zizmor==1.31.1 zizmor --offline --strict-collection .github/workflows/*.yml
       - run: shellcheck scripts/*.sh packaging/scripts/*.sh
       - run: python3 -m unittest discover -s scripts/tests -v
       - name: Package and install through disposable signed apt repository
