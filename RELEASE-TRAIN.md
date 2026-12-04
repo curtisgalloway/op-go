@@ -10,7 +10,7 @@ Homebrew tap is a repository of package recipes; a bottle is a prebuilt package.
 An apt repository provides signed Debian package indexes for installation and
 upgrades. Notarization is Apple's check of signed software. See [GLOSSARY.md](GLOSSARY.md).
 
-Derived from commit 3a3271f on 2026-10-20. Executed by the release-train skill;
+Derived from commit 73b902d on 2026-10-20. Executed by the release-train skill;
 checked by `scripts/check-release-profile.py`. UNVERIFIED means the specified
 distribution path has not completed its full qualification yet.
 
@@ -170,6 +170,6 @@ The self-invoked credential worker is the bundled helper exercised by S3.
 | `packaging/scripts/build-apt-repo.sh` | 4a3e093787e0 | Channels: apt |
 | `packaging/scripts/test_apt.py` | 7d62a4dcc344 | Channels: apt |
 | `scripts/smoke-release.py` | 070182aabddb | Smoke contract |
-| `go.mod` | fc0b1b8b50a6 | Hosts, Archaeology |
-| `README.md` | 2b500be823ef | Channels |
+| `go.mod` | c5196a21f596 | Hosts, Archaeology |
+| `README.md` | 39a57abbe546 | Channels |
 | `RELEASING.md` | 92d7751e6d8d | Publish |
