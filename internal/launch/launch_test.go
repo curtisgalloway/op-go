@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -232,10 +233,9 @@ func TestUnsupportedReferenceNamesFailDuringPrepare(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ ref, component string }{
-		{"op://Test:Vault/Item/credential", "vault"},
 		{"op://Vault/Item?Title/credential", "item"},
-		{"op://Test Vault/Service Account: Test/credential", "item"},
 		{"op://Test%20Vault/Item/credential", "vault"},
+		{"op://Vault/AT%26T/credential", "item"},
 		{"op://Vault/Service%3A%20Test/credential", "item"},
 		{"op://Vault/Item/Section:Test/credential", "section"},
 		{"op://Vault/Item/Field:Test", "field"},
@@ -260,9 +260,82 @@ func TestSupportedReferenceNamesAndQueries(t *testing.T) {
 		"op://vault-id/item_id/Section Name/field.name",
 		"op://vault/item/field?attribute=otp",
 		"op://vault/item/private_key?ssh-format=openssh",
+		"op://Test:Vault/Item/credential",
+		"op://Test Vault/Service Account: Test/credential",
+		"op://Automation Secrets/AT&T Router Access Code/password",
 	} {
 		if _, err := parse(strings.NewReader("SECRET=" + ref)); err != nil {
 			t.Fatalf("valid reference rejected: %v", err)
 		}
+	}
+}
+
+// lookupResolver is a fake 1Password account with fake vaults and items.
+type lookupResolver struct {
+	vaults []titleID
+	items  map[string][]titleID
+	refs   *[]string
+}
+
+func (r lookupResolver) Resolve(_ context.Context, ref string) (string, error) {
+	*r.refs = append(*r.refs, ref)
+	return "application-secret", nil
+}
+func (r lookupResolver) Vaults(context.Context) ([]titleID, error) { return r.vaults, nil }
+func (r lookupResolver) Items(_ context.Context, vaultID string) ([]titleID, error) {
+	return r.items[vaultID], nil
+}
+
+func TestNamesOutsideGrammarResolveThroughIDs(t *testing.T) {
+	account := func(refs *[]string) lookupResolver {
+		return lookupResolver{
+			vaults: []titleID{{"Automation Secrets", "vaultid1"}, {"R&D", "vaultid2"}},
+			items: map[string][]titleID{
+				"vaultid1": {{"AT&T Router Access Code", "itemid1"}, {"Twin & Twin", "itemid2"}, {"Twin & Twin", "itemid3"}},
+				"vaultid2": {{"Plain", "itemid4"}},
+			},
+			refs: refs,
+		}
+	}
+	for _, tc := range []struct {
+		ref, want string
+		code      int
+	}{
+		{"op://Automation Secrets/AT&T Router Access Code/password", "op://vaultid1/itemid1/password", 0},
+		{"op://R&D/Plain/Section/field?attribute=otp", "op://vaultid2/itemid4/Section/field?attribute=otp", 0},
+		{"op://vaultid1/AT&T Router Access Code/password", "op://vaultid1/itemid1/password", 0},
+		{"op://Automation Secrets/Plain Name/password", "op://Automation Secrets/Plain Name/password", 0},
+		{"op://Automation Secrets/at&t router access code/password", "", 3},
+		{"op://Automation Secrets/Twin & Twin/password", "", 3},
+		{"op://Missing & Vault/Item/password", "", 3},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			var refs []string
+			p := &Prepared{entries: []entry{{"A", tc.ref, true}}}
+			var env []string
+			err := p.run(context.Background(), &fakeStore{}, time.Second,
+				func(context.Context, string) (resolver, error) { return account(&refs), nil },
+				func(_ string, _ []string, e []string) error { env = e; return nil })
+			if tc.code != 0 {
+				var failure *Error
+				if !errors.As(err, &failure) || failure.Code != tc.code || env != nil || len(refs) != 0 {
+					t.Fatalf("expected status %d before resolution, got %v (resolved %v)", tc.code, err, refs)
+				}
+				return
+			}
+			if err != nil || len(refs) != 1 || refs[0] != tc.want || !slices.Contains(env, "A=application-secret") {
+				t.Fatalf("got err=%v refs=%v", err, refs)
+			}
+		})
+	}
+}
+
+func TestNameLookupUnsupportedResolverFailsClosed(t *testing.T) {
+	p := &Prepared{entries: []entry{{"A", "op://Vault/AT&T/password", true}}}
+	err := p.run(context.Background(), &fakeStore{}, time.Second, factoryOK,
+		func(string, []string, []string) error { t.Fatal("executed"); return nil })
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Code != 3 || !strings.Contains(failure.Message, "IDs") {
+		t.Fatalf("expected status 3 with ID guidance, got %v", err)
 	}
 }

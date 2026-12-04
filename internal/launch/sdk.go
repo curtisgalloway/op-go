@@ -30,6 +30,32 @@ func (r *sdkResolver) Resolve(ctx context.Context, ref string) (string, error) {
 	return value, err
 }
 
+func (r *sdkResolver) Vaults(ctx context.Context) ([]titleID, error) {
+	vaults, err := r.client.Vaults().List(ctx)
+	runtime.KeepAlive(r.client)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]titleID, 0, len(vaults))
+	for _, v := range vaults {
+		out = append(out, titleID{v.Title, v.ID})
+	}
+	return out, nil
+}
+
+func (r *sdkResolver) Items(ctx context.Context, vaultID string) ([]titleID, error) {
+	items, err := r.client.Items().List(ctx, vaultID)
+	runtime.KeepAlive(r.client)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]titleID, 0, len(items))
+	for _, i := range items {
+		out = append(out, titleID{i.Title, i.ID})
+	}
+	return out, nil
+}
+
 // ResolveAll preserves per-reference error categories that Resolve reduces to text.
 // Resolve one reference per call to preserve sequential, fail-fast behavior.
 func resolveSDKReference(ctx context.Context, ref string, resolveAll func(context.Context, []string) (onepassword.ResolveAllResponse, error)) (string, error) {

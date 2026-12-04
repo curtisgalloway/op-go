@@ -19,13 +19,17 @@ func TestSDKReferenceValidationOffline(t *testing.T) {
 	defer cancel()
 	// Local preflight intentionally does not implement the SDK query grammar.
 	// Track both outcomes so a dependency update cannot silently change the contract.
+	// Vault and item names outside the SDK grammar pass locally on purpose: op-go
+	// replaces them with IDs (the ID-shaped case) before calling the SDK.
 	cases := []struct {
 		ref                  string
 		localValid, sdkValid bool
 	}{
 		{"op://vault/item/field", true, true},
 		{"op://Test Vault/Service Account Test/credential", true, true},
-		{"op://Test Vault/Service Account: Test/credential", false, false},
+		{"op://Test Vault/Service Account: Test/credential", true, false},
+		{"op://Automation Secrets/AT&T Router Access Code/password", true, false},
+		{"op://abcdefghijklmnopqrstuvwxyz/abcdefghijklmnopqrstuvwxyz/password", true, true},
 		{"op://Test%20Vault/Service%20Account%3A%20Test/credential", false, false},
 		{"op://vault/item/field?attribute=otp", true, true},
 		{"op://vault/item/private_key?ssh-format=openssh", true, true},

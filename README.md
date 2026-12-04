@@ -59,7 +59,7 @@ each with a checksum sidecar (a file containing its SHA-256 digest). See the
 
 ## Build
 
-Requires Go 1.26.10 or newer. macOS Keychain support also requires Apple's command-line
+Requires Go 1.26.11 or newer. macOS Keychain support also requires Apple's command-line
 developer tools and cgo (enabled by default for native Go builds). From the
 repository root:
 
@@ -190,10 +190,15 @@ with `remove --dry-run --json`. The fixed identity is service `op-go`, account
 
 ## Environment-file rules
 
-Reference names support ASCII letters, digits, spaces, `_`, `.`, and `-`.
-For names containing other characters (for example, a colon in an item title),
-use that component's ID. Percent-encoding is not supported. `op-go` rejects
-unsupported name characters locally, before reading credentials. Names with
+Reference names in the 1Password grammar support ASCII letters, digits, spaces,
+`_`, `.`, and `-`. A vault or item name with other characters (for example
+`AT&T Router` or a colon in an item title) can still be written by name:
+`op-go` lists the vaults and that vault's items, matches the exact,
+case-sensitive title, and resolves through the IDs. A missing or ambiguous
+title fails with status 3; use the ID then. Section and field names have no
+lookup, so use their IDs for other characters. Percent-encoding is not
+supported, and vault and item names cannot contain `%`, `?`, or control
+characters. `op-go` rejects these locally, before reading credentials. Names with
 spaces are written directly in the environment file without shell quotes.
 See [1Password reference syntax](https://www.1password.dev/cli/secret-reference-syntax).
 

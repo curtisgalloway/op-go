@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/curtisgalloway/op-go/internal/store"
 )
@@ -93,7 +94,7 @@ func parse(r io.Reader) ([]entry, error) {
 		}
 		if ref {
 			if component := unsupportedReferenceName(value); component != "" {
-				return nil, &Error{2, fmt.Sprintf("unsupported character in secret reference %s at line %d; use that component's ID instead of its name (percent-encoding is not supported)", component, line)}
+				return nil, &Error{2, fmt.Sprintf("unsupported character in secret reference %s at line %d; use that component's ID instead of its name (percent-encoding is not supported; vault and item names may not contain %% or ?)", component, line)}
 			}
 		}
 		result = append(result, entry{key, value, ref})
@@ -121,6 +122,13 @@ func validReference(value string) bool {
 
 // Reference names are not URL paths: percent-encoding is not supported by
 // 1Password. Query parameters belong to the field selector, not the field name.
+//
+// The 1Password reference grammar accepts only ASCII letters, digits, spaces,
+// `_`, `.`, and `-` in names. Vault and item names with other characters (for
+// example "AT&T Router") are looked up by exact title and replaced with their
+// IDs before resolution; see lookupReference. Section and field names have no
+// such lookup, and `%` and `?` stay rejected everywhere because they would be
+// read as percent-encoding or a query.
 func unsupportedReferenceName(value string) string {
 	parts := strings.Split(strings.TrimPrefix(value, "op://"), "/")
 	labels := []string{"vault", "item", "field"}
@@ -134,13 +142,91 @@ func unsupportedReferenceName(value string) string {
 		if i >= len(labels) {
 			return "path"
 		}
-		for _, ch := range part {
-			if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '_' || ch == '.' || ch == '-' || ch == ' ') {
+		if i < 2 {
+			if strings.ContainsAny(part, "%?") || strings.ContainsFunc(part, unicode.IsControl) {
 				return labels[i]
 			}
+			continue
+		}
+		if !grammarName(part) {
+			return labels[i]
 		}
 	}
 	return ""
+}
+
+// grammarName reports whether name is accepted as-is by the 1Password grammar.
+func grammarName(name string) bool {
+	for _, ch := range name {
+		if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '_' || ch == '.' || ch == '-' || ch == ' ') {
+			return false
+		}
+	}
+	return true
+}
+
+// titleID is a vault or item's title and ID, as listed by 1Password.
+type titleID struct{ title, id string }
+
+// nameLookup lists vaults and items so names outside the reference grammar can
+// be replaced with IDs. Listing returns titles and IDs only, never field values.
+type nameLookup interface {
+	Vaults(context.Context) ([]titleID, error)
+	Items(ctx context.Context, vaultID string) ([]titleID, error)
+}
+
+// lookupReference returns ref unchanged when its vault and item names are in
+// the 1Password grammar. Otherwise it replaces the vault and item components
+// with IDs, matched by exact ID or exact, case-sensitive title. A missing or
+// ambiguous match fails; it never guesses.
+func lookupReference(ctx context.Context, r resolver, ref string) (string, error) {
+	parts := strings.Split(strings.TrimPrefix(ref, "op://"), "/")
+	if grammarName(parts[0]) && grammarName(parts[1]) {
+		return ref, nil
+	}
+	lookup, ok := r.(nameLookup)
+	if !ok {
+		return "", &Error{3, "secret reference name needs a lookup this resolver does not support; use IDs"}
+	}
+	vaults, err := lookup.Vaults(ctx)
+	if err != nil {
+		return "", err
+	}
+	vaultID, err := matchTitle(vaults, parts[0], "vault")
+	if err != nil {
+		return "", err
+	}
+	items, err := lookup.Items(ctx, vaultID)
+	if err != nil {
+		return "", err
+	}
+	itemID, err := matchTitle(items, parts[1], "item")
+	if err != nil {
+		return "", err
+	}
+	parts[0], parts[1] = vaultID, itemID
+	return "op://" + strings.Join(parts, "/"), nil
+}
+
+func matchTitle(candidates []titleID, name, label string) (string, error) {
+	for _, c := range candidates {
+		if c.id == name {
+			return c.id, nil
+		}
+	}
+	match := ""
+	for _, c := range candidates {
+		if c.title == name {
+			if match != "" {
+				return "", &Error{3, "secret reference " + label + " name is ambiguous; use its ID"}
+			}
+			match = c.id
+		}
+	}
+	if match == "" || !grammarName(match) {
+		return "", &Error{3, "secret reference " + label + " not found or unavailable"}
+	}
+	return match, nil
 }
 
 // Prepare parses without contacting a credential store or 1Password.
@@ -284,7 +370,16 @@ func (p *Prepared) run(ctx context.Context, credentials store.Store, timeout tim
 				}
 				v, ok := cache[e.value]
 				if !ok {
-					v, err = r.Resolve(networkCtx, e.value)
+					ref, err := lookupReference(networkCtx, r, e.value)
+					if err != nil {
+						var local *Error
+						if !errors.As(err, &local) {
+							err = safeSDKError(err, 20, "secret reference lookup failed")
+						}
+						done <- result{nil, err}
+						return
+					}
+					v, err = r.Resolve(networkCtx, ref)
 					if err != nil {
 						done <- result{nil, safeSDKError(err, 20, "secret resolution failed; SDK did not provide a supported error category")}
 						return

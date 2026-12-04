@@ -70,10 +70,15 @@ located using the original PATH before applying those overrides.
 
 Prefer vault and item IDs in references (`op://<vault-id>/<item-id>/field`): IDs
 survive renames and cannot match two items. Names are also supported.
-Reference names support ASCII letters, digits, spaces, `_`, `.`, and `-`.
-For names containing other characters (for example, a colon in an item title),
-use that component's ID. Percent-encoding is not supported. `op-go` rejects
-unsupported name characters locally, before reading credentials. Query parameter
+Reference names in the 1Password grammar support ASCII letters, digits, spaces,
+`_`, `.`, and `-`. A vault or item name with other characters (for example
+`AT&T Router` or a colon in an item title) can still be written by name:
+`op-go` lists the vaults and that vault's items, matches the exact,
+case-sensitive title, and resolves through the IDs. A missing or ambiguous
+title fails with status 3; use the ID then. Section and field names have no
+lookup, so use their IDs for other characters. Percent-encoding is not
+supported, and vault and item names cannot contain `%`, `?`, or control
+characters. `op-go` rejects these locally, before reading credentials. Query parameter
 validation still occurs in the SDK during resolution; dry-run does not validate
 the complete provider query grammar. Names with spaces are written directly in
 the environment file without shell quotes.
